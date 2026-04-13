@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All-in-one English: Games, Songs & More</title>
+    <style>
+        /* --- CSS STYLES --- */
+        @import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&display=swap');
+
+        :root {
+            --btn-green: #32cd32;
+            --btn-blue: #1e90ff;
+            --btn-purple: #8a2be2;
+            --card-gap: 8px;
+            --hud-w: 130px;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100dvh;
+            font-family: 'Comic Neue', cursive, sans-serif;
+            overflow: hidden; user-select: none;
+            background-color: #000;
+            color: #fff;
+        }
+
+        /* ── Screens ─────────────────────────────────── */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100dvh;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+        }
+        #cover-screen { display: flex; background: linear-gradient(135deg, #111, #333); text-align: center; }
+        #menu-screen  { background: #1a1a1a; padding: 20px; }
+        #game-screen  { display: none; width: 100%; height: 100dvh; }
+
+        /* ── Typography ──────────────────────────────── */
+        .title-huge { font-size: 5rem; color: #ff4500; margin: 0; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); }
+        .title-sub  { font-size: 2rem; color: #aaa; margin-bottom: 20px; }
+        .title-game { font-size: 2.5rem; color: #ddd; margin-bottom: 30px; text-align: center; }
+
+        /* ── Menu Buttons ────────────────────────────── */
+        .btn {
+            padding: 15px 30px; font-size: 1.5rem; color: white; border: none; border-radius: 30px;
+            cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.5); transition: transform 0.2s, background 0.2s;
+            font-family: inherit; margin: 10px; font-weight: bold; width: 340px; text-align: center;
+        }
+        .btn:hover  { transform: scale(1.05); }
+        .btn:active { transform: scale(0.95); }
+        .btn-start    { background-color: #ff4500; font-size: 2.5rem; animation: pulse 2s infinite; width: auto; padding: 20px 50px; color: black; }
+        .btn-1p       { background-color: var(--btn-green); color: black; }
+        .btn-1p-listen{ background-color: var(--btn-purple); }
+        .btn-2p       { background-color: var(--btn-blue); }
+        .menu-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+            max-width: 420px;
+            margin-bottom: 16px;
+        }
+
+        .btn-img {
+            padding: 14px 24px; border: none; border-radius: 12px;
+            cursor: pointer; width: 100%;
+            font-family: 'Comic Neue', cursive, sans-serif;
+            font-size: 1.3rem; font-weight: bold; text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            transition: transform 0.2s, filter 0.2s;
+        }
+        .btn-img.blue  { background-color: #1e90ff; color: white; }
+        .btn-img.green { background-color: #32cd32; color: black; }
+        .btn-img:hover  { transform: scale(1.03); filter: brightness(1.1); }
+        .btn-img:active { transform: scale(0.97); }
+
+        /* ── Socials ─────────────────────────────────── */
+        .social-container { margin-top: 20px; display: flex; gap: 20px; }
+        .social-btn {
+            width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; background: white; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transition: 0.3s; text-decoration: none;
+        }
+        .social-btn:hover { transform: scale(1.1); }
+        .social-icon { width: 35px; height: 35px; }
+
+        /*
+         * ══════════════════════════════════════════════
+         * GAME LAYOUT — always a horizontal flex row
+         * Tüm içerik ekrana sığacak şekilde ölçeklenir.
+         * ══════════════════════════════════════════════
+         */
+
+        /* The outer game screen itself */
+        #game-screen {
+            display: none;
+            width: 100%; height: 100dvh;
+            overflow: hidden;
+        }
+
+        #game-layout {
+            display: flex;
+            flex-direction: row;
+            width: 100%;
+            height: 100dvh;
+            padding: 10px 14px;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        /* ── Center HUD ── */
+        #center-hud {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            width: 110px;
+            z-index: 100;
+        }
+
+        /* ── Player wrapper: hearts + player-area ── */
+        .player-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        /* Hearts — her zaman yatay satır */
+        .hearts-row {
+            display: flex;
+            flex-direction: row;
+            gap: 4px;
+            align-items: center;
+            justify-content: flex-start;
+            width: 100%;
+            flex-shrink: 0;
+        }
+        .heart { color: #ff1493; font-size: clamp(1.2rem, 2.5vh, 1.9rem); line-height: 1; text-shadow: 0 0 5px rgba(255,20,147,0.5); }
+        .heart.lost { color: transparent; text-shadow: 0 0 0 #333; }
+
+        /* ── Player area (target + grid) ── */
+        .player-area {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: var(--card-gap);
+            width: 100%;
+            transition: opacity 0.5s;
+            overflow: hidden;
+        }
+
+        /* 1-player: wrapper dikey (kalpler üstte yatay, altında player-area) */
+        body.mode-1p .player-wrapper {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        /* ── Target kutusu ── */
+        .target-container {
+            background: white;
+            border: 3px solid black;
+            border-radius: 8px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: black;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        /* Görsel → 1:1 */
+        .target-container.is-image { aspect-ratio: 1 / 1; }
+        /* Yazı → daha kısa, font büyük */
+        .target-container.is-text  { aspect-ratio: 5 / 1; }
+        /* Listening → target yok, kalpler zaten üstte */
+        .target-container.is-listen { display: none; }
+
+        .target-text {
+            font-size: clamp(1.3rem, 3.2vh, 2.6rem);
+            font-weight: bold;
+            padding: 4px 10px;
+            text-align: center;
+            word-break: break-word;
+            line-height: 1.1;
+        }
+        .target-img-wrap { width: 100%; height: 100dvh; display: flex; align-items: center; justify-content: center; }
+        .target-container img { width: 100%; height: 100dvh; object-fit: contain; display: block; }
+
+        /* ── 2×2 Kart grid ── */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--card-gap);
+            width: 100%;
+        }
+
+        /* Görsel kartlar → 1:1 */
+        .card {
+            padding: 4px;
+            background: white;
+            border: 3px solid black;
+            border-radius: 8px;
+            cursor: pointer;
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s;
+            aspect-ratio: 1 / 1;
+        }
+        /* Yazı kartları → 2:1 */
+        .card.word-card { aspect-ratio: 2 / 1; }
+
+        .card:active { transform: scale(0.95); }
+        .card img { width: 100%; height: 100dvh; object-fit: contain; display: block; }
+        .card .word-text {
+            font-size: clamp(0.8rem, 2.2vh, 1.6rem);
+            word-break: break-word;
+            overflow-wrap: break-word;
+            text-align: center;
+            font-size: clamp(1rem, 2.5vh, 2rem);
+            font-weight: bold;
+            text-align: center;
+            color: black;
+            padding: 4px 6px;
+            word-break: break-word;
+            line-height: 1.1;
+        }
+
+        .cross {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100dvh;
+            background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center;
+            color: red; font-size: clamp(3rem, 8vh, 6rem); font-weight: bold; pointer-events: none; text-shadow: 2px 2px black;
+        }
+
+        /* ── Scoreboard ── */
+        .scoreboard-container {
+            background: #ffbb00;
+            color: black;
+            border: 3px solid #333;
+            border-radius: 10px;
+            text-align: center;
+            width: 100%;
+            padding: 6px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+        }
+        .score-text  { font-size: clamp(1.2rem, 2.5vh, 1.6rem); margin: 0; line-height: 1; font-weight: bold; }
+        .score-label { font-size: 0.7rem; color: #333; font-weight: bold; margin-bottom: 2px; }
+        .timer-text  { font-size: 0.9rem; background: rgba(0,0,0,0.15); padding: 2px 8px; border-radius: 6px; font-weight: bold; margin-top: 3px; }
+        .url-text    { font-size: 0.6rem; color: #555; margin-top: 3px; font-family: monospace; }
+
+        .hud-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            width: 100%;
+        }
+        .icon-btn {
+            width: 100%; aspect-ratio: 1/1;
+            border: 2px solid #555;
+            background: #ffbb00;
+            cursor: pointer;
+            color: black;
+            border-radius: 8px;
+            font-size: clamp(1rem, 2.5vh, 1.5rem);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.6);
+            transition: transform 0.1s, background 0.2s;
+        }
+        .icon-btn:hover  { background: #ffd040; }
+        .icon-btn:active { transform: scale(0.9); }
+        .icon-btn.full-btn { font-size: 0.8rem; font-weight: bold; }
+
+        /* ── Modals ──────────────────────────────────── */
+        .modal-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100dvh;
+            background: rgba(0,0,0,0.9); display: none; align-items: center; justify-content: center; z-index: 200;
+        }
+        .modal-box {
+            background: #111; padding: 30px; border-radius: 20px; text-align: center; border: 5px solid #ff4500;
+            max-width: 450px; width: 90%; box-shadow: 0 0 30px rgba(255,69,0,0.3); color: white;
+        }
+        .modal-box h2 { color: #ff4500; margin-top: 0; font-size: 2.5rem; }
+        .gold-input {
+            width: 80%; padding: 10px; font-size: 1.5rem; margin: 15px 0; border: 3px solid gold;
+            border-radius: 10px; text-align: center; font-family: inherit; background: #222; color: gold;
+        }
+        .leaderboard-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 1.2rem; color: white;}
+        .leaderboard-table th, .leaderboard-table td { border: 1px solid #444; padding: 8px; text-align: left; }
+        .leaderboard-table th { background-color: #ff4500; color: white; border-color: #ff4500; }
+
+        /* ── Animations ──────────────────────────────── */
+        @keyframes pulse { 0% {transform:scale(1);} 50% {transform:scale(1.05);} 100% {transform:scale(1);} }
+        .floating-heart {
+            position: absolute; color: #ff1493; font-size: 4rem; pointer-events: none; text-shadow: 0 0 10px #ff1493;
+            animation: floatUp 1s ease-out forwards; z-index: 50;
+        }
+        @keyframes floatUp { 0% { opacity:1; transform:translateY(0) scale(1); } 100% { opacity:0; transform:translateY(-150px) scale(1.5); } }
+
+        .time-added {
+            position: absolute; color: gold; font-size: 2.5rem; font-weight: bold; text-shadow: 0 0 10px gold;
+            animation: dust 1.5s ease-out forwards; pointer-events: none; z-index: 150;
+        }
+        @keyframes dust { 0% { opacity:1; transform:translateY(0) scale(1); } 100% { opacity:0; transform:translateY(-80px) scale(2); filter:blur(2px); } }
+    </style>
+</head>
+<body class="mode-1p">
+
+    <audio id="sfx-eat" src="audio/eat.mp3"></audio>
+    <audio id="sfx-elephant" src="audio/elephant.mp3"></audio>
+    <audio id="sfx-scoreboard" src="audio/scoreboard.mp3"></audio>
+    <audio id="sfx-yipee" src="audio/yipee.mp3"></audio>
+    <audio id="sfx-moving" src="audio/moving.mp3" loop></audio>
+    <audio id="target-audio"></audio>
+
+    <div id="cover-screen" class="screen" style="display: flex;">
+        <div style="position: relative; display: flex; flex-direction: column; align-items: center;">
+            <h1 class="title-huge">guorkhan</h1>
+            <h2 class="title-sub" style="position: relative; top: -10px;">blogspot.com</h2>
+            <h3 class="title-game">All-in-one English: Games, Songs & More</h3>
+            <button class="btn btn-start" onclick="showScreen('menu-screen')">START</button>
+        </div>
+    </div>
+
+    <div id="menu-screen" class="screen">
+        <h2 class="title-game">Year 2 Theme 5 - Homes</h2>
+        
+        <div class="menu-grid">
+            <button class="btn-img blue"  onclick="initGame(1, 'word-to-img')">1 Player — Read ➔ Find Image</button>
+            <button class="btn-img blue"  onclick="initGame(1, 'img-to-word')">1 Player — Look ➔ Find Word</button>
+            <button class="btn-img blue"  onclick="initGame(1, 'listening')">1 Player — Only Listening</button>
+            <button class="btn-img green" onclick="initGame(2, 'word-to-img')">2 Players — Read ➔ Find Image</button>
+            <button class="btn-img green" onclick="initGame(2, 'img-to-word')">2 Players — Look ➔ Find Word</button>
+        </div>
+        
+        <div class="social-container">
+            <a href="https://www.instagram.com/ibrahimgurkanbozkurtELT" target="_blank" class="social-btn">
+                <svg class="social-icon" style="fill:#E1306C;" viewBox="0 0 448 512"><path d="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"/></svg>
+            </a>
+            <a href="https://www.youtube.com/@EnglishMaterials" target="_blank" class="social-btn">
+                <svg class="social-icon" style="fill:red;" viewBox="0 0 576 512"><path d="M549.655 124.083c-6.281-23.65-24.787-42.276-48.284-48.597C458.781 64 288 64 288 64S117.22 64 74.629 75.486c-23.497 6.322-42.003 24.947-48.284 48.597-11.412 42.867-11.412 132.305-11.412 132.305s0 89.438 11.412 132.305c6.281 23.65 24.787 41.5 48.284 47.821C117.22 448 288 448 288 448s170.78 0 213.371-11.486c23.497-6.321 42.003-24.171 48.284-47.821 11.412-42.867 11.412-132.305 11.412-132.305s0-89.438-11.412-132.305zm-317.51 213.508V175.185l142.739 81.205-142.739 81.201z"/></svg>
+            </a>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div id="game-layout">
+
+            <!-- Player 1 wrapper: hearts (left/above) + player area -->
+            <div class="player-wrapper" id="p1-wrapper">
+                <div class="hearts-row" id="p1-hearts"></div>
+                <div class="player-area" id="p1-area">
+                    <div class="target-container is-text" id="p1-target" onclick="repeatSound(1)">word</div>
+                    <div class="grid" id="p1-grid"></div>
+                </div>
+            </div>
+
+            <!-- Center HUD -->
+            <div id="center-hud">
+                <div class="scoreboard-container" id="score-container">
+                    <div class="score-label">(scoreboard)</div>
+                    <div id="score-text" class="score-text">0</div>
+                    <div id="timer-text" class="timer-text">45s</div>
+                    <div class="url-text">guorkhan.blogspot.com</div>
+                </div>
+                <div class="hud-buttons">
+                    <div class="icon-btn" onclick="showScreen('menu-screen')" title="Home">&#127968;</div>
+                    <div class="icon-btn" onclick="initGame(currentMode, currentGameStyle)" title="Restart">&#8635;</div>
+                    <div class="icon-btn full-btn" onclick="toggleFullScreen()" title="Fullscreen">Full</div>
+                    <div class="icon-btn" id="sound-btn" onclick="toggleSound()" title="Sound">&#128266;</div>
+                </div>
+            </div>
+
+            <!-- Player 2 wrapper: player area + hearts (right/above) -->
+            <div class="player-wrapper" id="p2-wrapper" style="display:none;">
+                <div class="hearts-row" id="p2-hearts"></div>
+                <div class="player-area" id="p2-area">
+                    <div class="target-container is-text" id="p2-target" onclick="repeatSound(2)">word</div>
+                    <div class="grid" id="p2-grid"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="game-over-modal" class="modal-overlay">
+        <div class="modal-box">
+            <h2 id="go-title">Game Over!</h2>
+            <p style="font-size: 1.8rem; color: #ddd;">Score: <span id="final-score" style="font-weight:bold; color:white;">0</span></p>
+            
+            <div id="highscore-section" style="display:none;">
+                <p style="color: gold; font-weight: bold; font-size: 1.3rem; margin-bottom: 5px;">You are a star! Write your name!</p>
+                <input type="text" id="player-name" class="gold-input" placeholder="Your Name" maxlength="15">
+                <br>
+                <button class="btn btn-1p" style="font-size: 1.2rem; padding: 10px 30px; width:auto;" onclick="saveScore()">Save</button>
+            </div>
+            
+            <div style="margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                <button class="btn btn-1p" style="font-size: 1.2rem; padding: 10px 20px; width: 80%;" onclick="initGame(currentMode, currentGameStyle)">Restart</button>
+                <button class="btn btn-2p" style="font-size: 1.2rem; padding: 10px 20px; width: 80%;" onclick="showLeaderboard()">See the stars</button>
+                <button class="btn btn-start" style="font-size: 1.2rem; padding: 10px 20px; width: 80%; margin:0; color: black;" onclick="showScreen('menu-screen')">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="leaderboard-modal" class="modal-overlay">
+        <div class="modal-box" style="max-height: 80vh; overflow-y: auto;">
+            <h2>Top 20 Stars</h2>
+            <table class="leaderboard-table">
+                <thead><tr><th>Rank</th><th>Name</th><th>Score</th></tr></thead>
+                <tbody id="lb-body"></tbody>
+            </table>
+            <button class="btn btn-start" style="font-size: 1.2rem; padding: 10px 20px; width:auto; margin:0; color: black;" onclick="document.getElementById('leaderboard-modal').style.display='none'">Close</button>
+        </div>
+    </div>
+
+    <script>
+        /* --- SECURITY --- */
+        document.addEventListener('contextmenu', event => event.preventDefault());
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) || (e.ctrlKey && e.key === 'U')) {
+                e.preventDefault();
+            }
+        });
+
+        /* --- SOUND TOGGLE --- */
+        let soundMuted = false;
+        function toggleSound() {
+            soundMuted = !soundMuted;
+            bgMusic.muted = soundMuted;
+            targetAudio.muted = soundMuted;
+            document.querySelectorAll('audio').forEach(a => a.muted = soundMuted);
+            document.getElementById('sound-btn').innerHTML = soundMuted ? '&#128264;' : '&#128266;';
+        }
+
+        /* --- DYNAMIC SIZING ---
+           Kart ve target alanlarının toplam yüksekliği ekranı aşmasın diye
+           player-wrapper genişliğini ekran yüksekliğine göre hesaplarız.
+           
+           1P word-to-img:  target(2:1) + 2 satır kart(1:1) + gap'ler  → toplam yükseklik = w/2 + 2w + 3*gap
+           1P img-to-word:  target(1:1) + 2 satır kart(2:1) + gap'ler  → w + 2*(w/2) + 3*gap = 2w + 3*gap
+           En kötü durum (1:1 target + 1:1 kartlar): w + 2w + 3*gap = 3w + 3*gap
+           
+           Kalpler + padding için de pay bırakıyoruz.
+        */
+        function recalcLayout() {
+            const wrappers = document.querySelectorAll('.player-wrapper');
+            if (!wrappers.length) return;
+
+            const availH  = getViewportHeight();
+            const availW  = window.innerWidth;
+            const heartsH = 34;   // kalpler satırı (yatay)
+            const padding = 24;
+            const gap     = 8;
+            const hudW    = 120;
+
+            const usableH = availH - heartsH - padding;
+
+            /*
+             Dikey toplam = targetH + 2*cardH + 3*gap
+
+             word-to-img / listening:
+               target = 5:1  → targetH = w/5
+               kartlar = 1:1 → her kart w/2 genişliğinde, yüksekliği de w/2
+               toplam = w/5 + 2*(w/2) + 3*gap = w*1.2 + 3*gap
+
+             img-to-word:
+               target = 1:1  → targetH = w
+               kartlar = 2:1 → cardH = w/4
+               toplam = w + 2*(w/4) + 3*gap = w*1.5 + 3*gap
+
+             listening: target gizli (display:none)
+               toplam = 2*(w/2) + 2*gap = w + 2*gap  → ratio=1
+            */
+            let ratio;
+            if (currentGameStyle === 'img-to-word') {
+                ratio = 1.5;
+            } else if (currentGameStyle === 'listening') {
+                ratio = 1.05;
+            } else {
+                ratio = 1.2;  // word-to-img
+            }
+
+            const maxWbyH = Math.floor((usableH - 3 * gap) / ratio);
+            const maxWbyW = currentMode === 1
+                ? Math.floor((availW - hudW - 60) * 0.85)
+                : Math.floor((availW - hudW - 40) / 2);
+
+            const maxW = Math.min(maxWbyH, maxWbyW);
+
+            wrappers.forEach(w => {
+                w.style.maxWidth = maxW + 'px';
+            });
+        }
+
+        window.addEventListener('resize', recalcLayout);
+window.addEventListener('orientationchange', recalcLayout);
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', recalcLayout);
+}
+
+
+        
+function getViewportHeight() {
+    return window.visualViewport ? window.visualViewport.height : getViewportHeight();
+}
+function getEventPos(e) {
+    if (e.touches && e.touches.length) {
+        return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+    return { x: e.clientX, y: e.clientY };
+}
+
+/* --- FULLSCREEN --- */
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) { document.documentElement.requestFullscreen().catch(err => {}); } 
+            else { document.exitFullscreen(); }
+        }
+
+        /* --- WORD POOL CLASS (Sepet A / Sepet B) --- */
+        class WordBag {
+            constructor(wordList) {
+                this.allWords = [...wordList];
+                this.bagA = [];
+                this.bagB = [];
+                this.refillBagA();
+            }
+            refillBagA() {
+                if(this.bagB.length > 0) {
+                    this.bagA = [...this.bagB];
+                    this.bagB = [];
+                } else {
+                    this.bagA = [...this.allWords];
+                }
+                this.bagA.sort(() => Math.random() - 0.5); // Karıştır
+            }
+            getNextTarget() {
+                if(this.bagA.length === 0) this.refillBagA();
+                let word = this.bagA.pop();
+                this.bagB.push(word);
+                return word;
+            }
+        }
+
+        /* --- GAME VARIABLES --- */
+        const words = ["house","balcony","dollhouse","kitchen","garden","sitting_room","dining_room","bathroom","bedroom","bed","sofa","coffee_table","room"];
+        const firebaseURL = "https://teamelt-ea0ae-default-rtdb.europe-west1.firebasedatabase.app/scores.json";
+        
+        let currentMode = 1;
+        let currentGameStyle = 'word-to-img';
+        let score = 0;
+        let timeLeft = 45;
+        let timerInterval;
+        let bgMusic = document.getElementById('sfx-moving');
+        bgMusic.volume = 0.3;
+        let targetAudio = document.getElementById('target-audio');
+
+        let timeExtensions = [5, 4, 3, 3, 3, 3];
+        let extensionIndex = 0;
+        let lowestTop20Score = 0;
+
+        let players = {
+            1: { hearts: 3, active: true, target: "", bag: null },
+            2: { hearts: 3, active: true, target: "", bag: null }
+        };
+
+        /* --- FUNCTIONS --- */
+        function playSfx(id) {
+            let sound = document.getElementById('sfx-' + id);
+            if(sound) { sound.currentTime = 0; sound.play().catch(e=>{}); }
+        }
+        
+        function playWordSound(word) {
+            targetAudio.src = `audio/${word}.mp3`;
+            targetAudio.currentTime = 0;
+            targetAudio.play().catch(e=>{});
+        }
+
+        function repeatSound(pNum) {
+            if (!players[pNum].active) return;
+            if (currentGameStyle === 'listening' || (currentMode === 1 && currentGameStyle === 'word-to-img')) {
+                if (players[pNum].target) playWordSound(players[pNum].target);
+            }
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+            document.getElementById(id).style.display = 'flex';
+            document.getElementById('game-over-modal').style.display = 'none';
+            clearInterval(timerInterval);
+            bgMusic.pause();
+        }
+
+        function initGame(mode, style) {
+            currentMode = mode;
+            currentGameStyle = style;
+            score = 0;
+            timeLeft = 45;
+            extensionIndex = 0;
+            
+            document.body.classList.remove('mode-1p', 'mode-2p');
+            document.body.classList.add(mode === 1 ? 'mode-1p' : 'mode-2p');
+
+            players[1] = { hearts: 3, active: true, target: "", bag: new WordBag(words) };
+            players[2] = { hearts: 3, active: mode === 2, target: "", bag: new WordBag(words) };
+
+            document.getElementById('score-text').innerText = score;
+            document.getElementById('timer-text').innerText = timeLeft + "s";
+            
+            updateHearts(1);
+            updateHearts(2);
+            document.getElementById('p1-wrapper').style.opacity = "1";
+            document.getElementById('p2-wrapper').style.opacity = "1";
+
+            if(mode === 1) {
+                document.getElementById('p2-wrapper').style.display = 'none';
+            } else {
+                document.getElementById('p2-wrapper').style.display = 'flex';
+            }
+
+            showScreen('game-screen');
+            fetchLowestScore(); 
+            
+            generateRound(1);
+            if(mode === 2) generateRound(2);
+
+            recalcLayout();
+
+            bgMusic.currentTime = 0;
+            bgMusic.play().catch(e=>{});
+
+            clearInterval(timerInterval);
+            timerInterval = setInterval(gameTick, 1000);
+        }
+
+        function generateRound(pNum) {
+            if(!players[pNum].active) return;
+            
+            let target = players[pNum].bag.getNextTarget();
+            players[pNum].target = target;
+            
+            let targetDiv = document.getElementById(`p${pNum}-target`);
+            targetDiv.innerHTML = "";
+            
+            if (currentGameStyle === 'listening') {
+                targetDiv.className = 'target-container is-listen';
+                targetDiv.innerHTML = `<span class="listening-icon">&#128266;</span>`;
+                playWordSound(target);
+            } else if (currentGameStyle === 'img-to-word') {
+                // Target is an IMAGE → square
+                targetDiv.className = 'target-container is-image';
+                targetDiv.innerHTML = `<div class="target-img-wrap"><img src="images/${target}.png" alt="img"></div>`;
+            } else { 
+                // Target is TEXT → half height
+                targetDiv.className = 'target-container is-text';
+                targetDiv.innerHTML = `<span class="target-text">${target.replace(/_/g, ' ')}</span>`;
+                if (currentMode === 1) playWordSound(target);
+            }
+            
+            let options = [target];
+            while(options.length < 4) {
+                let r = words[Math.floor(Math.random() * words.length)];
+                if(!options.includes(r)) options.push(r);
+            }
+            options.sort(() => Math.random() - 0.5);
+
+            // Determine if option cards show images or words
+            let cardsAreImages = (currentGameStyle === 'listening' || currentGameStyle === 'word-to-img');
+
+            let gridHtml = "";
+            options.forEach(opt => {
+                let content = "";
+                let extraClass = "";
+                if (cardsAreImages) {
+                    content = `<img src="images/${opt}.png" onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2RkZCIvPjwvc3ZnPg=='">`;
+                    extraClass = ""; // 1:1
+                } else { 
+                    content = `<span class="word-text">${opt.replace(/_/g, ' ')}</span>`;
+                    extraClass = " word-card"; // 2:1
+                }
+
+                gridHtml += `
+                    <div class="card${extraClass}" onclick="handleCardClick(${pNum}, '${opt}', this, event)">
+                        ${content}
+                        <div class="cross">X</div>
+                    </div>
+                `;
+            });
+            document.getElementById(`p${pNum}-grid`).innerHTML = gridHtml;
+        }
+
+        function handleCardClick(pNum, selected, cardElement, event) {
+            if(!players[pNum].active || timeLeft <= 0) return;
+
+            if(selected === players[pNum].target) {
+                score += 10;
+                document.getElementById('score-text').innerText = score;
+                // eat.mp3 sadece 2P modlarında ve 1P img-to-word'de çalışır
+                const silentModes = currentMode === 1 && (currentGameStyle === 'word-to-img' || currentGameStyle === 'listening');
+                if (!silentModes) playSfx('eat');
+                const pos = getEventPos(event); createHeartParticles(pos.x, pos.y);
+                generateRound(pNum);
+            } else {
+                score = Math.max(0, score - 5);
+                document.getElementById('score-text').innerText = score;
+                players[pNum].hearts--;
+                updateHearts(pNum);
+                playSfx('elephant');
+                
+                cardElement.querySelector('.cross').style.display = 'flex';
+
+                if(players[pNum].hearts <= 0) {
+                    players[pNum].active = false;
+                    document.getElementById(`p${pNum}-wrapper`).style.opacity = "0.5";
+                    checkGameOver();
+                }
+            }
+        }
+
+        function updateHearts(pNum) {
+            let container = document.getElementById(`p${pNum}-hearts`);
+            let h = players[pNum].hearts;
+            container.innerHTML = "";
+            for(let i=0; i<3; i++) {
+                let cls = i < h ? "heart" : "heart lost";
+                container.innerHTML += `<div class="${cls}">&#10084;</div>`;
+            }
+        }
+
+        function createHeartParticles(x, y) {
+            for(let i=0; i<3; i++) {
+                let p = document.createElement('div');
+                p.className = 'floating-heart';
+                p.innerText = '❤';
+                p.style.left = (x - 20 + Math.random()*40) + 'px';
+                p.style.top = (y - 20 + Math.random()*40) + 'px';
+                document.body.appendChild(p);
+                setTimeout(() => p.remove(), 1000);
+            }
+        }
+
+        function gameTick() {
+            timeLeft--;
+            
+            if(timeLeft === 0) {
+                let sacrificed = false;
+                if(players[1].hearts > 0) { players[1].hearts--; updateHearts(1); sacrificed = true; }
+                else if (currentMode === 2 && players[2].hearts > 0) { players[2].hearts--; updateHearts(2); sacrificed = true; }
+
+                if(sacrificed && extensionIndex < timeExtensions.length) {
+                    let bonus = timeExtensions[extensionIndex];
+                    timeLeft += bonus;
+                    extensionIndex++;
+                    playSfx('yipee');
+                    showTimeExtensionEffect(bonus);
+                    
+                    if(players[1].hearts <= 0 && (!players[2].active || players[2].hearts <=0)) checkGameOver(); 
+                } else {
+                    checkGameOver(true);
+                }
+            }
+
+            if(timeLeft >= 0) document.getElementById('timer-text').innerText = timeLeft + "s";
+        }
+
+        function showTimeExtensionEffect(amount) {
+            let timerEl = document.getElementById('timer-text');
+            let rect = timerEl.getBoundingClientRect();
+            let p = document.createElement('div');
+            p.className = 'time-added';
+            p.innerText = "+" + amount + "s";
+            p.style.left = rect.left + 'px';
+            p.style.top = (rect.top - 20) + 'px';
+            document.body.appendChild(p);
+            setTimeout(() => p.remove(), 1500);
+        }
+
+        function checkGameOver(force = false) {
+            if(force || (!players[1].active && (currentMode === 1 || !players[2].active))) {
+                clearInterval(timerInterval);
+                bgMusic.pause();
+                
+                document.getElementById('final-score').innerText = score;
+                
+                if(score > 0 && (score >= lowestTop20Score || top20Count < 20)) {
+                    document.getElementById('highscore-section').style.display = 'block';
+                    playSfx('scoreboard');
+                } else {
+                    document.getElementById('highscore-section').style.display = 'none';
+                }
+
+                document.getElementById('go-title').innerText = currentMode === 2 ? "Team Game Over!" : "Game Over!";
+                document.getElementById('game-over-modal').style.display = 'flex';
+            }
+        }
+
+        let top20Count = 0;
+        
+        async function fetchLowestScore() {
+            try {
+                let res = await fetch(firebaseURL);
+                let data = await res.json();
+                if(data) {
+                    let scoresArray = Object.values(data).sort((a,b) => b.score - a.score);
+                    top20Count = scoresArray.length;
+                    lowestTop20Score = scoresArray.length >= 20 ? scoresArray[19].score : 0;
+                }
+            } catch(e) {}
+        }
+
+        async function saveScore() {
+            let name = document.getElementById('player-name').value.trim() || "Anonymous Star";
+            if(currentMode === 2) name = "Team: " + name; 
+
+            let btn = document.querySelector('#highscore-section button');
+            btn.innerText = "Saving..."; btn.disabled = true;
+
+            try {
+                let response = await fetch(firebaseURL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name, score: score, date: new Date().toISOString() })
+                });
+                
+                if(!response.ok) throw new Error("Network response was not ok");
+                
+                document.getElementById('highscore-section').style.display = 'none';
+                showLeaderboard();
+            } catch(e) {
+                alert("Veritabanı bağlantısı kurulamadı (Lokal Dosya Kısıtlaması). Netlify üzerinde çalışacaktır.");
+            }
+            btn.innerText = "Save"; btn.disabled = false;
+        }
+
+        async function showLeaderboard() {
+            let tbody = document.getElementById('lb-body');
+            tbody.innerHTML = "<tr><td colspan='3'>Loading...</td></tr>";
+            document.getElementById('leaderboard-modal').style.display = 'flex';
+
+            try {
+                let res = await fetch(firebaseURL);
+                let data = await res.json();
+                tbody.innerHTML = "";
+                if(data) {
+                    let scoresArray = Object.values(data).sort((a,b) => b.score - a.score).slice(0, 20);
+                    scoresArray.forEach((item, index) => {
+                        tbody.innerHTML += `<tr><td>${index + 1}</td><td>${item.name}</td><td>${item.score}</td></tr>`;
+                    });
+                } else {
+                    tbody.innerHTML = "<tr><td colspan='3'>No stars yet!</td></tr>";
+                }
+            } catch(e) {
+                 tbody.innerHTML = "<tr><td colspan='3'>Veriler yüklenemedi.</td></tr>";
+            }
+        }
+    </script>
+</body>
+</html>
